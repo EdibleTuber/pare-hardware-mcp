@@ -17,6 +17,7 @@ import pytest
 from pare_hardware_mcp import tools
 from pare_hardware_mcp.config import Config
 from pare_hardware_mcp.ringbuffer import CaptureBuffer
+from pare_hardware_mcp.session import SessionError
 
 from pare_worker_kit import (RESERVED_SLUG_ARG, RESERVED_DRIVE_ID_ARG,
                               ArtifactWriteError, DriveReadOnlyError)
@@ -233,7 +234,7 @@ async def test_a_wrap_landing_between_precheck_and_read_is_refused(tmp_path, mon
     mgr.current.buffer = _FillingBuffer()
     monkeypatch.setattr(tools, "MANAGER", mgr)
     out = json.loads(await tools.console_capture(session="s-1", name="a", **reserved()))
-    assert "oldest retained" in out["error"]        # the eviction refusal, again
+    assert "oldest retained byte 6" in out["error"]  # names the advanced oldest
     assert not (root / SLUG).exists()
 
 
@@ -328,3 +329,99 @@ async def test_enospc_reaches_the_model_verbatim(rig, monkeypatch):
     mgr.current.buffer.append(b"abcd")
     out = json.loads(await tools.console_capture(session="s-1", name="a", **reserved()))
     assert out["error"] == "the drive filled up mid-write: 2048 of 4096 bytes of this write landed before ENOSPC; make room and retry"   # verbatim, byte for byte
+
+
+async def test_no_such_session_is_refused_before_any_precheck(rig):
+    # §5.1: the manager lookup is the first gate — named error, nothing opened.
+    mgr, root = rig
+    out = json.loads(await tools.console_capture(
+        session="nope", name="a", **reserved()))
+    assert out["error"] == "no such session 'nope'"
+    assert not (root / SLUG).exists()
+
+
+async def test_the_eviction_precheck_fires_without_reading_the_buffer(rig):
+    class _ReadRaises(CaptureBuffer):
+        def __init__(self):
+            super().__init__(capacity=64)
+            self.append(b"x" * 80)      # head=80, oldest=16: from=0 is evicted
+        def read(self, cursor, limit=None):
+            raise SessionError(
+                "M08: read reached despite the eviction pre-check")
+    mgr, root = rig
+    mgr.current.buffer = _ReadRaises()
+    out = json.loads(await tools.console_capture(
+        session="s-1", name="a", from_cursor=0, **reserved()))
+    assert "oldest retained byte 16" in out["error"]
+    assert "M08" not in out["error"]
+    assert not (root / SLUG).exists()
+
+
+class _ClosedSession:
+    id = "s-1"
+
+    @property
+    def buffer(self):
+        raise SessionError(
+            "session s-1 is closed and its capture was discarded")
+
+
+async def test_a_close_landing_mid_handler_is_a_named_error(rig):
+    mgr, root = rig
+    mgr.current = _ClosedSession()
+    out = json.loads(await tools.console_capture(
+        session="s-1", name="a", **reserved()))
+    assert out["error"] == "session s-1 is closed and its capture was discarded"
+    assert not (root / SLUG).exists()
+
+
+async def test_evicted_beats_empty_when_both_hold(rig):
+    # M14: from=0, to=0 is BOTH evicted (oldest=16) and empty (to<=from).
+    # The eviction refusal names the oldest retained byte; the empty refusal
+    # does not — this pins the pre-check order.
+    mgr, root = rig
+    mgr.current = FakeSession(capacity=64)
+    mgr.current.buffer.append(b"x" * 80)       # head=80, oldest=16
+    out = json.loads(await tools.console_capture(
+        session="s-1", name="a", from_cursor=0, to_cursor=0, **reserved()))
+    assert "oldest retained byte 16" in out["error"]
+    assert "empty window" not in out["error"]
+
+
+async def test_an_invalid_name_is_refused_with_the_kits_named_message_verbatim(rig):
+    # Reconstruct the middle clause from the kit's own regex — retyping the
+    # pattern would drift (kit artifacts.py:903-907).
+    from pare_worker_kit.artifacts import _NAME_RE
+    mgr, root = rig
+    mgr.current.buffer.append(b"abcd")
+    out = json.loads(await tools.console_capture(
+        session="s-1", name="a/b", **reserved()))
+    expected = ("invalid artifact name 'a/b': must match "
+                f"{_NAME_RE.pattern!r} -- one component, no separators "
+                "and no traversal")
+    assert out["error"] == expected
+    assert not (root / SLUG).exists()
+
+
+async def test_a_defaulted_window_is_cut_at_the_head_sampled_before_the_read(
+        tmp_path, monkeypatch):
+    root = tmp_path / "bench-store"
+    root.mkdir()
+    (root / ".bench-store-id").write_text(SENTINEL + "\n")
+    monkeypatch.setattr(tools, "CONFIG", Config(artifact_root=str(root)))
+
+    class _FillingBuffer(CaptureBuffer):
+        def __init__(self):
+            super().__init__(capacity=64)
+            self.append(b"first")           # head=5: the window to be cut
+        def read(self, cursor, limit=None):
+            self.append(b"more")            # head=9 after the head was sampled
+            return super().read(cursor, limit)
+
+    mgr = FakeManager()
+    mgr.current = FakeSession()
+    mgr.current.buffer = _FillingBuffer()
+    monkeypatch.setattr(tools, "MANAGER", mgr)
+    out = json.loads(await tools.console_capture(session="s-1", name="a", **reserved()))
+    assert (root / SLUG / "a").read_bytes() == b"first"
+    assert out["size"] == 5
