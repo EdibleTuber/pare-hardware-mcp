@@ -18,9 +18,8 @@ from pare_hardware_mcp import tools
 from pare_hardware_mcp.config import Config
 from pare_hardware_mcp.ringbuffer import CaptureBuffer
 
-from pare_worker_kit import (PRODUCES_ARTIFACT, RESERVED_SLUG_ARG,
-                              RESERVED_DRIVE_ID_ARG, ArtifactWriteError,
-                              DriveReadOnlyError)
+from pare_worker_kit import (RESERVED_SLUG_ARG, RESERVED_DRIVE_ID_ARG,
+                              ArtifactWriteError, DriveReadOnlyError)
 
 SENTINEL = "b2657680-9f16-4918-9195-ef3ba17da924"
 SLUG = "wbench-test"  # must satisfy the kit's SLUG_RE -- check at run time
@@ -54,7 +53,7 @@ def rig(tmp_path, monkeypatch):
     """A session manager plus an artifact root with the sentinel. No device."""
     root = tmp_path / "bench-store"
     root.mkdir()
-    (root / ".bench-store-id").write_text(SENTINEL + "\n")  # bench/INSTALL.md:194 recipe
+    (root / ".bench-store-id").write_text(SENTINEL + "\n")  # bench/INSTALL.md:191 recipe
     monkeypatch.setattr(tools, "CONFIG", Config(artifact_root=str(root)))
     mgr = FakeManager()
     monkeypatch.setattr(tools, "MANAGER", mgr)
@@ -257,7 +256,8 @@ async def test_mismatched_sentinel_names_both_uuids(rig):
 
 
 @pytest.mark.skipif(os.geteuid() == 0,
-                    reason="root bypasses mode bits; EROFS is untestable")
+                    reason="root bypasses file mode bits; chmod 555 cannot yield "
+                           "EACCES as root")
 async def test_eacces_root_yields_a_named_error_not_a_crash(rig):
     mgr, root = rig
     mgr.current.buffer.append(b"abcd")
@@ -279,7 +279,9 @@ async def test_readonly_root_reaches_the_model_verbatim(rig, monkeypatch):
     # A real EROFS needs a read-only mount (sudo-only); inject the kit's
     # own exception at the seam — same pattern as the ENOSPC test.
     mgr, root = rig
-    temp = str(root / SLUG / "a+partial")
+    temp = "a+partial"   # bare name: kit v0.3.0 interpolates name + "+partial"
+                          # (artifacts.py:929), not a path — the seam stand-in must
+                          # match the shape the kit really emits
     msg = (f"the artifact root is read-only: creating {temp!r} failed (EROFS); "
            f"ext4 remounts read-only when it detects an error, so check the drive")
     def _full(*args, **kwargs):

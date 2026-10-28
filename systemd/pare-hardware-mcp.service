@@ -44,7 +44,7 @@ Environment=PARE_HW_EXPECT_SERIAL=TG1119e7
 # Artifact root: console_capture writes under it via pare-worker-kit's
 # open_artifact (one file per capture, at {root}/{slug}/{name});
 # bench_status inspects it read-only. The drive is fstab-mounted nofail
-# (PARE bench/INSTALL.md:186); a Pi that boots without it has an empty
+# (PARE bench/INSTALL.md:183); a Pi that boots without it has an empty
 # directory there, and the sentinel-absent error is the named outcome.
 Environment=PARE_HW_ARTIFACT_ROOT=/mnt/bench-store
 # Bench relay (DSD TECH SH-UR04A, CP2102): by-path, because its serial is a

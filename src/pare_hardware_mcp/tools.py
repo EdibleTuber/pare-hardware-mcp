@@ -56,8 +56,8 @@ from pare_hardware_mcp.devices import list_serial_devices
 from pare_hardware_mcp.relay import RelayController, RelayError, RelayNotConfigured
 from pare_hardware_mcp.ringbuffer import (CursorError, DEFAULT_READ_LIMIT,
                                           MAX_READ_LIMIT)
-from pare_worker_kit import ArtifactPathError, ArtifactWriteError, open_artifact
 from pare_hardware_mcp.session import SessionError, SessionManager
+from pare_worker_kit import ArtifactPathError, ArtifactWriteError, open_artifact
 
 CONFIG = load_config()
 MANAGER = SessionManager(capacity=CONFIG.buffer_bytes)

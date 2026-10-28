@@ -2,9 +2,8 @@
 from __future__ import annotations
 
 import pytest
-from pare_worker_kit import (PRODUCES_ARTIFACT, PRODUCES_META_KEY,
-                              PRODUCES_RESULT, VALID_PRODUCES,
-                              RISK_TIER_META_KEY, VALID_RISK_TIERS)
+from pare_worker_kit import (PRODUCES_META_KEY, RISK_TIER_META_KEY,
+                              VALID_RISK_TIERS)
 
 from pare_hardware_mcp.contract import TOOL_SPECS
 from pare_hardware_mcp.server import build_server
