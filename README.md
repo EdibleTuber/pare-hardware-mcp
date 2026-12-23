@@ -23,3 +23,7 @@ This worker is meant to run on the Raspberry Pi (or similar) that the hardware b
 pip install -e ".[dev]"
 pytest
 ```
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).
