@@ -88,3 +88,7 @@ Needs Python 3.12 or newer. Dependencies are in
 pip install -e ".[dev]"
 pytest
 ```
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).
