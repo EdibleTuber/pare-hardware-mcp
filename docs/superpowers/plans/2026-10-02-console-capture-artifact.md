@@ -3,8 +3,8 @@
 **Date:** 2026-10-02
 **Spec:** `docs/superpowers/specs/2026-10-01-console-capture-artifact-design.md` (approved)
 **Parent spec:** PARE `docs/superpowers/specs/2026-09-12-artifact-wiring-design.md`
-**Status:** planned, **not started**. Execution is hard-gated (below) and happens in a fresh
-session once the gate lifts.
+**Status:** **COMPLETE — closed 2026-10-27.** T8 acceptance (steps 1–12) all passed; full
+ledger, timings and findings in `.superpowers/sdd/2026-10-02-console-capture-artifact/progress.md`.
 
 ## The gate — check before anything else
 

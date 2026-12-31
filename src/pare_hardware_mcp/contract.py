@@ -123,7 +123,7 @@ TOOL_SPECS: list[ToolSpec] = [
              "the same window before relying on the file as unbroken.",
              _in(session={"type": "string"},
                  from_cursor={"type": "integer"},
-                 to_cursor={"type": "integer"},
+                 to_cursor={"type": ["integer", "null"]},
                  name={"type": "string"},
                  **{RESERVED_SLUG_ARG: {"type": "string"}},
                  **{RESERVED_DRIVE_ID_ARG: {"type": "string"}}),

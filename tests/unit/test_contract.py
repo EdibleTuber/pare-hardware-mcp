@@ -111,3 +111,14 @@ def test_console_read_states_its_payload_bound_in_the_description():
     spec = next(s for s in TOOL_SPECS if s.name == "console_read")
     assert str(DEFAULT_READ_LIMIT) in spec.description
     assert str(MAX_READ_LIMIT) in spec.description
+
+
+def test_console_capture_input_schema_has_no_required_list_and_null_to_cursor():
+    # F6: the wire schema is FastMCP-derived from the handler signature
+    # (tools.py console_capture: `to_cursor: int | None = None`), so the contract
+    # document must say integer-OR-null — an explicit null is legal on the wire.
+    # The "no required list" constraint from the plan text is pinned here, not
+    # only in prose.
+    spec = next(s for s in TOOL_SPECS if s.name == "console_capture")
+    assert "required" not in spec.input_schema
+    assert spec.input_schema["properties"]["to_cursor"]["type"] == ["integer", "null"]
